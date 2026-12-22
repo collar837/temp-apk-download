@@ -6,6 +6,8 @@ except ImportError:
     print("playwright not available")
     sys.exit(1)
 
+download_path = "/tmp/hermes.apk"
+
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     context = browser.new_context(
@@ -14,52 +16,60 @@ with sync_playwright() as p:
     )
     page = context.new_page()
 
-    print("Navigating to Google Play...")
-    page.goto("https://play.google.com/store/apps/details?id=ai.nousresearch.hermes.mobile", wait_until="networkidle", timeout=60000)
-
-    title = page.title()
-    print(f"Page title: {title}")
-
-    if "Hermes" not in page.content():
-        print("ERROR: Hermes page not loaded")
-        print(page.content()[:500])
-        sys.exit(1)
-
-    print("Page loaded successfully!")
-
-    download_path = "/tmp/hermes.apk"
-
+    # Try APKMirror
+    print("Trying APKMirror...")
     try:
-        with page.expect_download(timeout=30000) as download_info:
-            btn = page.locator('button:has-text("Install")')
-            if btn.count() > 0:
-                print("Found Install button, clicking...")
-                btn.first.click()
-            else:
-                for text in ["Download", "Get"]:
-                    btn = page.locator(f'button:has-text("{text}")')
-                    if btn.count() > 0:
-                        print(f"Found {text} button, clicking...")
-                        btn.first.click()
+        page.goto("https://www.apkmirror.com/?s=hermes+agent", wait_until="networkidle", timeout=30000)
+        print(f"APKMirror title: {page.title()}")
+        content = page.content()
+        if "hermes" in content.lower() and "nousresearch" in content.lower():
+            print("Found Hermes on APKMirror!")
+            # Find download link
+            links = page.locator('a[href*="hermes"]')
+            print(f"Found {links.count()} links")
+            for i in range(min(links.count(), 5)):
+                href = links.nth(i).get_attribute("href")
+                text = links.nth(i).text_content()
+                print(f"  Link {i}: {text} -> {href}")
+                if "hermes" in (href or "").lower() and "nousresearch" in (href or "").lower():
+                    print(f"  Navigating to {href}...")
+                    page.goto(href if href.startswith("http") else f"https://www.apkmirror.com{href}", wait_until="networkidle", timeout=30000)
+                    time.sleep(3)
+                    # Find download button
+                    dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
+                    if dl_btn.count() > 0:
+                        print(f"Found download button, clicking...")
+                        with page.expect_download(timeout=60000) as dl_info:
+                            dl_btn.first.click()
+                        download = dl_info.value
+                        download.save_as(download_path)
+                        print(f"Saved to {download_path}")
                         break
-
-        download = download_info.value
-        print(f"Download started: {download.suggested_filename}")
-        download.save_as(download_path)
-        print(f"Saved to {download_path}")
+        else:
+            print("Hermes not found on APKMirror search")
     except Exception as e:
-        print(f"Download capture error: {e}")
-        # Try alternative: look for direct APK link
-        links = page.locator('a[href*=".apk"]')
-        if links.count() > 0:
-            href = links.first.get_attribute("href")
-            print(f"Found APK link: {href}")
-            import urllib.request
-            urllib.request.urlretrieve(href, download_path)
-            print("Saved via direct link")
+        print(f"APKMirror error: {e}")
+
+    # Try APKCombo
+    if not os.path.exists(download_path) or os.path.getsize(download_path) < 10000:
+        print("\nTrying APKCombo...")
+        try:
+            page.goto("https://apkcombo.com/hermes-ai-nousresearch-hermes-mobile-apk-download/", wait_until="networkidle", timeout=30000)
+            print(f"APKCombo title: {page.title()}")
+            dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
+            if dl_btn.count() > 0:
+                print("Found download button on APKCombo, clicking...")
+                with page.expect_download(timeout=60000) as dl_info:
+                    dl_btn.first.click()
+                download = dl_info.value
+                download.save_as(download_path)
+                print(f"Saved to {download_path}")
+        except Exception as e:
+            print(f"APKCombo error: {e}")
 
     browser.close()
 
+# Check result
 if os.path.exists(download_path):
     size = os.path.getsize(download_path)
     print(f"APK size: {size} bytes")
