@@ -15,15 +15,17 @@ jobs:
         env:
           PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
         run: |
-          gplaycli -d ai.nousresearch.hermes.mobile -o /tmp/hermes.apk 2>&1 || true
-          ls -la /tmp/hermes.apk 2>/dev/null
-          file /tmp/hermes.apk 2>/dev/null
+          mkdir -p /tmp/apk
+          gplaycli -d ai.nousresearch.hermes.mobile -l /tmp/apk 2>&1 || true
+          ls -la /tmp/apk/ 2>/dev/null
+          file /tmp/apk/*.apk 2>/dev/null
 
       - name: Upload to litterbox
         if: always()
         run: |
-          if [ -f /tmp/hermes.apk ] && [ $(stat -c%s /tmp/hermes.apk) -gt 100000 ]; then
-            curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@/tmp/hermes.apk" \
+          APK=$(ls /tmp/apk/*.apk 2>/dev/null | head -1)
+          if [ -n "$APK" ] && [ $(stat -c%s "$APK") -gt 100000 ]; then
+            curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@$APK" \
               "https://litterbox.catbox.moe/internals/api.php" \
               -o /tmp/result.txt 2>&1
             cat /tmp/result.txt
