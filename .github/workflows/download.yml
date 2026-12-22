@@ -9,12 +9,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install curl_cffi
+      - name: Download APK via stealth Playwright
         run: |
-          pip install curl_cffi 2>&1 | tail -3
-
-      - name: Download APK via curl_cffi
-        run: python3 dl_curl_cffi.py
+          pip install playwright 2>&1 | tail -3
+          playwright install chromium 2>&1 | tail -5
+          python3 dl_stealth.py
 
       - name: Upload to litterbox
         run: |
