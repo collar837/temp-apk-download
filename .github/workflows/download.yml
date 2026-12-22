@@ -9,12 +9,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install cloudscraper
+      - name: Install curl_cffi
         run: |
-          pip install cloudscraper 2>&1 | tail -3
+          pip install curl_cffi 2>&1 | tail -3
 
-      - name: Download APK via cloudscraper
-        run: python3 dl_cloudscraper.py
+      - name: Download APK via curl_cffi
+        run: python3 dl_curl_cffi.py
 
       - name: Upload to litterbox
         run: |
