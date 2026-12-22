@@ -1,0 +1,34 @@
+name: Download APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download gplay-cli
+        run: |
+          curl -fsSL "https://github.com/vichhka-git/gplay-cli/releases/download/v0.2.0/gplay-cli-x86_64-unknown-linux-musl.tar.gz" -o gplay-cli.tar.gz
+          tar xzf gplay-cli.tar.gz
+          chmod +x gplay-cli
+
+      - name: Download APK from Google Play
+        run: |
+          ./gplay-cli download ai.nousresearch.hermes.mobile -v
+          ls -lh *.apk *.apks 2>/dev/null || echo "No APK found"
+
+      - name: Upload to litterbox
+        run: |
+          # Find the APK file
+          APK_FILE=$(ls *.apk *.apks 2>/dev/null | head -1)
+          if [ -z "$APK_FILE" ]; then
+            echo "ERROR: No APK file found"
+            exit 1
+          fi
+          echo "Uploading $APK_FILE..."
+          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@$APK_FILE" "https://litterbox.catbox.moe/resources/internals/api.php" -o upload_result.txt
+          cat upload_result.txt
+          DOWNLOAD_URL=$(cat upload_result.txt)
+          echo "DOWNLOAD_URL=$DOWNLOAD_URL" >> $GITHUB_ENV
+          echo "Download URL: $DOWNLOAD_URL"
