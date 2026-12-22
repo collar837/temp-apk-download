@@ -9,7 +9,7 @@ jobs:
         run: |
           pip install gplaycli
           pip install protobuf==5.28.3
-          pip install setuptools<81
+          pip install 'setuptools<81'
 
       - name: Download APK via gplaycli
         env:
@@ -19,24 +19,14 @@ jobs:
           ls -la /tmp/hermes.apk 2>/dev/null
           file /tmp/hermes.apk 2>/dev/null
 
-      - name: Try direct Google Play download
-        run: |
-          # Try downloading from Google Play directly
-          curl -sSL -o /tmp/hermes2.apk \
-            -H "User-Agent: Mozilla/5.0 (Linux; Android 10; SM-G973F) AppleWebKit/537.36" \
-            "https://play.google.com/store/apps/details?id=ai.nousresearch.hermes.mobile" 2>&1 || true
-          ls -la /tmp/hermes2.apk 2>/dev/null
-
       - name: Upload to litterbox
         if: always()
         run: |
-          # Upload whatever we got
-          for f in /tmp/hermes.apk /tmp/hermes2.apk; do
-            if [ -f "$f" ] && [ $(stat -c%s "$f") -gt 100000 ]; then
-              curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@$f" \
-                "https://litterbox.catbox.moe/internals/api.php" \
-                -o /tmp/result.txt 2>&1
-              cat /tmp/result.txt
-              break
-            fi
-          done
+          if [ -f /tmp/hermes.apk ] && [ $(stat -c%s /tmp/hermes.apk) -gt 100000 ]; then
+            curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@/tmp/hermes.apk" \
+              "https://litterbox.catbox.moe/internals/api.php" \
+              -o /tmp/result.txt 2>&1
+            cat /tmp/result.txt
+          else
+            echo "No valid APK file found"
+          fi
