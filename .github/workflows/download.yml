@@ -11,10 +11,10 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install curl_cffi gpapi 2>&1 | tail -3
+          pip install protobuf==3.20.3 gpapi curl_cffi 2>&1 | tail -3
 
       - name: Download APK
-        run: python3 dl_final.py
+        run: python3 dl_final2.py
 
       - name: Upload to litterbox
         run: |
