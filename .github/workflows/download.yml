@@ -9,13 +9,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Playwright
+      - name: Install cloudscraper
         run: |
-          pip install playwright 2>&1 | tail -3
-          playwright install chromium 2>&1 | tail -5
+          pip install cloudscraper 2>&1 | tail -3
 
-      - name: Download APK via Playwright
-        run: python3 dl_playwright.py
+      - name: Download APK via cloudscraper
+        run: python3 dl_cloudscraper.py
 
       - name: Upload to litterbox
         run: |
