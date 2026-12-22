@@ -15,7 +15,7 @@ jobs:
           playwright install chromium 2>&1 | tail -5
 
       - name: Download APK
-        run: python3 dl_google_play.py
+        run: python3 dl_batchexecute.py
 
       - name: Upload to litterbox
         run: |
