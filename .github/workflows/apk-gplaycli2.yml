@@ -1,0 +1,34 @@
+name: Download Hermes APK via gplay-cli
+on:
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download gplay-cli
+        run: |
+          curl -fsSL -o /tmp/gplay-cli.tar.gz \
+            "https://github.com/vichhka-git/gplay-cli/releases/download/v0.2.0/gplay-cli-x86_64-unknown-linux-musl.tar.gz"
+          tar xzf /tmp/gplay-cli.tar.gz -C /tmp/
+          chmod +x /tmp/gplay-cli
+          /tmp/gplay-cli --version 2>&1 || true
+
+      - name: Download APK
+        run: |
+          /tmp/gplay-cli download ai.nousresearch.hermes.mobile -o /tmp/hermes.apk 2>&1
+          echo "Exit: $?"
+          ls -la /tmp/hermes.apk 2>/dev/null
+          file /tmp/hermes.apk 2>/dev/null
+
+      - name: Upload to litterbox
+        if: always()
+        run: |
+          if [ -f /tmp/hermes.apk ] && [ $(stat -c%s /tmp/hermes.apk 2>/dev/null) -gt 100000 ]; then
+            echo "Uploading APK ($(stat -c%s /tmp/hermes.apk) bytes)"
+            curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@/tmp/hermes.apk" \
+              "https://litterbox.catbox.moe/internals/api.php" \
+              -o /tmp/result.txt 2>&1
+            cat /tmp/result.txt
+          else
+            echo "No valid APK found"
+          fi
