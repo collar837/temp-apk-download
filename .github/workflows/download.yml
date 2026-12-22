@@ -7,42 +7,24 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Install apkeep
-        run: |
-          # Try to install apkeep via go
-          which go && go install github.com/dsoprea/apkeep@latest 2>&1 || true
-          ls ~/go/bin/apkeep 2>/dev/null && echo "apkeep installed" || echo "apkeep not found, will try alternative"
+      - uses: actions/checkout@v4
 
-      - name: Try apkeep download
+      - name: Install Playwright
         run: |
-          if [ -f ~/go/bin/apkeep ]; then
-            ~/go/bin/apkeep -o file --format=file -s google-play:ai.nousresearch.hermes.mobile 2>&1 || true
-          fi
-          ls -lh *.apk *.apks 2>/dev/null || echo "No APK from apkeep"
+          pip install playwright 2>&1 | tail -3
+          playwright install chromium 2>&1 | tail -5
 
-      - name: Alternative - download from APKPure
-        run: |
-          # Download from APKPure using curl
-          curl -fsSL -o hermes.apk "https://apkpure.com/hermes/ai.nousresearch.hermes.mobile/download" 2>&1 || echo "APKPure direct failed"
-          ls -lh hermes.apk 2>/dev/null || echo "No APK from APKPure"
-          file hermes.apk 2>/dev/null || true
+      - name: Download APK via Playwright
+        run: python3 dl_playwright.py
 
-      - name: Alternative - use gplaycli with custom dispenser
+      - name: Upload to litterbox
         run: |
-          pip install gplaycli 2>&1 | tail -3
-          # Try with token dispenser URL override
-          gplaycli --token-url https://matlink.fr/token/email/gsfid -d ai.nousresearch.hermes.mobile -f /tmp/ -y -av 2>&1 || true
-          ls -lh /tmp/*.apk* 2>/dev/null || echo "No APK from gplaycli"
-
-      - name: Upload whatever we got to litterbox
-        run: |
-          APK_FILE=$(ls *.apk *.apks /tmp/*.apk* 2>/dev/null | head -1)
-          if [ -z "$APK_FILE" ]; then
-            echo "ERROR: No APK found at all"
+          if [ ! -f /tmp/hermes.apk ]; then
+            echo "ERROR: No APK file"
             exit 1
           fi
-          echo "Found: $APK_FILE ($(du -h "$APK_FILE" | cut -f1))"
-          file "$APK_FILE"
-          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@$APK_FILE" "https://litterbox.catbox.moe/resources/internals/api.php" -o upload_result.txt
-          cat upload_result.txt
-          echo "DOWNLOAD_URL=$(cat upload_result.txt)" >> $GITHUB_ENV
+          echo "Found: /tmp/hermes.apk ($(du -h /tmp/hermes.apk | cut -f1))"
+          file /tmp/hermes.apk
+          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@/tmp/hermes.apk" "https://litterbox.catbox.moe/resources/internals/api.php" -o /tmp/upload_result.txt
+          cat /tmp/upload_result.txt
+          echo "DOWNLOAD_URL=$(cat /tmp/upload_result.txt)" >> $GITHUB_ENV
