@@ -1,0 +1,69 @@
+name: Download Hermes APK
+on:
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Download from Google Play
+        run: |
+          python3 << 'PYEOF'
+          from playwright.sync_api import sync_playwright
+          import time, re, json
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              context = browser.new_context(
+                  user_agent="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+                  viewport={"width": 412, "height": 915}
+              )
+              page = context.new_page()
+
+              print("=== Loading Google Play ===")
+              page.goto("https://play.google.com/store/apps/details?id=ai.nousresearch.hermes.mobile&hl=en", timeout=30000, wait_until="networkidle")
+              print(f"Title: {page.title()}")
+              time.sleep(3)
+
+              # Look for download links in page content
+              content = page.content()
+              
+              # Search for APK download URLs
+              apk_urls = re.findall(r'https?://[^\s"\'<>]+\.apk[^\s"\'<>]*', content)
+              print(f"Found {len(apk_urls)} APK URLs in page")
+              for url in apk_urls[:5]:
+                  print(f"  {url}")
+
+              # Also check for download button
+              dl_buttons = page.query_selector_all("button, a")
+              for btn in dl_buttons:
+                  text = btn.inner_text() if btn.inner_text() else ""
+                  if "download" in text.lower() or "install" in text.lower():
+                      print(f"Button: {text.strip()}")
+                      href = btn.get_attribute("href")
+                      if href:
+                          print(f"  href: {href}")
+
+              # Try clicking the download/install button
+              install_btn = page.query_selector("button[aria-label*='Install'], button[aria-label*='Download'], div[role='button'][aria-label*='Install']")
+              if install_btn:
+                  print("Found install button, clicking...")
+                  install_btn.click()
+                  time.sleep(5)
+                  # Check for download URL after click
+                  content2 = page.content()
+                  apk_urls2 = re.findall(r'https?://[^\s"\'<>]+\.apk[^\s"\'<>]*', content2)
+                  for url in apk_urls2[:5]:
+                      print(f"  After click: {url}")
+
+              browser.close()
+          PYEOF
+
+      - name: Upload result
+        if: always()
+        run: |
+          echo "Workflow completed - check logs for any APK URLs found"
