@@ -7,24 +7,54 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Playwright
+      - name: Download APK from gptoapk proxy
         run: |
-          pip install playwright 2>&1 | tail -3
-          playwright install chromium 2>&1 | tail -5
-
-      - name: Download APK via Playwright
-        run: python3 dl_playwright.py
+          echo "Downloading from gptoapk.com proxy..."
+          curl -fsSL -o /tmp/hermes.apk \
+            "https://www.gptoapk.com/api/download-apk?appId=ai.nousresearch.hermes.mobile&delivery=proxy&upstream=aHR0cHM6Ly9hcGtwdXJlLmNvbQ&source=apkpure&fileName=ai.nousresearch.hermes.mobile.apk" \
+            -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
+            -H "Referer: https://www.gptoapk.com/en?q=ai.nousresearch.hermes.mobile" \
+            --connect-timeout 30 --max-time 120 2>&1
+          echo "curl exit: $?"
+          ls -lh /tmp/hermes.apk 2>/dev/null || echo "No file"
+          file /tmp/hermes.apk 2>/dev/null || true
+          # Check if valid APK
+          if [ -f /tmp/hermes.apk ]; then
+            HEADER=$(head -c 2 /tmp/hermes.apk)
+            if [ "$HEADER" = "PK" ]; then
+              echo "VALID APK!"
+            else
+              echo "NOT a valid APK (header: $HEADER)"
+              head -c 200 /tmp/hermes.apk
+              echo ""
+              # Try alternative: direct from APKPure
+              echo "Trying APKPure direct..."
+              curl -fsSL -o /tmp/hermes2.apk \
+                "https://apkpure.com/hermes/ai.nousresearch.hermes.mobile/download" \
+                -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
+                --connect-timeout 30 --max-time 120 2>&1
+              ls -lh /tmp/hermes2.apk 2>/dev/null || echo "No APKPure file"
+              file /tmp/hermes2.apk 2>/dev/null || true
+            fi
+          fi
 
       - name: Upload to litterbox
         run: |
-          if [ ! -f /tmp/hermes.apk ]; then
-            echo "ERROR: No APK file"
+          APK_FILE=""
+          for f in /tmp/hermes.apk /tmp/hermes2.apk; do
+            if [ -f "$f" ]; then
+              HEADER=$(head -c 2 "$f")
+              if [ "$HEADER" = "PK" ]; then
+                APK_FILE="$f"
+                break
+              fi
+            fi
+          done
+          if [ -z "$APK_FILE" ]; then
+            echo "ERROR: No valid APK found"
             exit 1
           fi
-          echo "Found: /tmp/hermes.apk ($(du -h /tmp/hermes.apk | cut -f1))"
-          file /tmp/hermes.apk
-          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@/tmp/hermes.apk" "https://litterbox.catbox.moe/resources/internals/api.php" -o /tmp/upload_result.txt
+          echo "Found valid APK: $APK_FILE ($(du -h "$APK_FILE" | cut -f1))"
+          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@$APK_FILE" "https://litterbox.catbox.moe/resources/internals/api.php" -o /tmp/upload_result.txt
           cat /tmp/upload_result.txt
           echo "DOWNLOAD_URL=$(cat /tmp/upload_result.txt)" >> $GITHUB_ENV
