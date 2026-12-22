@@ -9,12 +9,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install Playwright
         run: |
-          pip install protobuf==3.20.3 gpapi curl_cffi 2>&1 | tail -3
+          pip install playwright 2>&1 | tail -3
+          playwright install chromium 2>&1 | tail -5
 
       - name: Download APK
-        run: python3 dl_final2.py
+        run: python3 dl_google_play.py
 
       - name: Upload to litterbox
         run: |
