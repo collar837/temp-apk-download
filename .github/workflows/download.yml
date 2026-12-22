@@ -7,28 +7,25 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Download gplay-cli
+      - name: Install gplaycli
         run: |
-          curl -fsSL "https://github.com/vichhka-git/gplay-cli/releases/download/v0.2.0/gplay-cli-x86_64-unknown-linux-musl.tar.gz" -o gplay-cli.tar.gz
-          tar xzf gplay-cli.tar.gz
-          chmod +x gplay-cli
+          pip install gplaycli 2>&1 | tail -3
 
       - name: Download APK from Google Play
         run: |
-          ./gplay-cli download ai.nousresearch.hermes.mobile -v
-          ls -lh *.apk *.apks 2>/dev/null || echo "No APK found"
+          PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python gplaycli -d ai.nousresearch.hermes.mobile -f /tmp/ -y -av 2>&1
+          ls -lh /tmp/*.apk* 2>/dev/null || echo "No APK found"
 
       - name: Upload to litterbox
         run: |
-          # Find the APK file
-          APK_FILE=$(ls *.apk *.apks 2>/dev/null | head -1)
+          APK_FILE=$(ls /tmp/*.apk* 2>/dev/null | head -1)
           if [ -z "$APK_FILE" ]; then
             echo "ERROR: No APK file found"
+            ls -la /tmp/
             exit 1
           fi
-          echo "Uploading $APK_FILE..."
-          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@$APK_FILE" "https://litterbox.catbox.moe/resources/internals/api.php" -o upload_result.txt
-          cat upload_result.txt
-          DOWNLOAD_URL=$(cat upload_result.txt)
-          echo "DOWNLOAD_URL=$DOWNLOAD_URL" >> $GITHUB_ENV
-          echo "Download URL: $DOWNLOAD_URL"
+          echo "Found: $APK_FILE ($(du -h "$APK_FILE" | cut -f1))"
+          curl -fsSL -F "reqtype=fileupload" -F "fileToUpload=@$APK_FILE" "https://litterbox.catbox.moe/resources/internals/api.php" -o /tmp/upload_result.txt
+          cat /tmp/upload_result.txt
+          echo ""
+          echo "DOWNLOAD_URL=$(cat /tmp/upload_result.txt)" >> $GITHUB_ENV
