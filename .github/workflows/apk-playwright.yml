@@ -1,0 +1,79 @@
+name: Download Hermes APK
+on:
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Download from APKPure
+        run: |
+          python3 << 'PYEOF'
+          from playwright.sync_api import sync_playwright
+          import time, os, glob
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page(user_agent="Mozilla/5.0 (Linux; Android 10; SM-G973F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+              
+              # Try APKPure
+              print("=== Trying APKPure ===")
+              try:
+                  page.goto("https://apkpure.com/cn/hermes-agent/ai.nousresearch.hermes.mobile", timeout=30000, wait_until="domcontentloaded")
+                  print(f"Title: {page.title()}")
+                  time.sleep(3)
+                  
+                  # Find download button
+                  dl_btn = page.query_selector("a[href*='download'], button[class*='download'], .download-btn, [data-testid='download-button']")
+                  if dl_btn:
+                      print(f"Found download button: {dl_btn.inner_text() if dl_btn.inner_text() else 'no text'}")
+                      dl_btn.click()
+                      time.sleep(5)
+                      
+                      # Check for download link
+                      links = page.query_selector_all("a[href*='.apk'], a[href*='download']")
+                      for link in links:
+                          href = link.get_attribute("href")
+                          if href and ".apk" in href:
+                              print(f"APK link: {href}")
+              except Exception as e:
+                  print(f"APKPure error: {e}")
+              
+              browser.close()
+          PYEOF
+
+      - name: Try direct curl download
+        run: |
+          # Try multiple APK sources
+          echo "=== Trying APKPure direct ==="
+          curl -sSL -o /tmp/hermes.apk \
+            -H "User-Agent: Mozilla/5.0 (Linux; Android 10; SM-G973F) AppleWebKit/537.36" \
+            -H "Accept: text/html" \
+            "https://d.apkpure.com/b/APK/com.m57.hermescontrol?versionCode=520" 2>&1 | head -5
+          file /tmp/hermes.apk 2>/dev/null
+          ls -la /tmp/hermes.apk 2>/dev/null
+          
+          echo "=== Trying APKMirror ==="
+          curl -sSL -o /tmp/hermes2.apk \
+            -H "User-Agent: Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36" \
+            "https://www.apkmirror.com/apk/hermes/hermes-1-0-0-release/" 2>&1 | head -5
+          file /tmp/hermes2.apk 2>/dev/null
+
+      - name: Upload to litterbox
+        if: always()
+        run: |
+          for f in /tmp/hermes.apk /tmp/hermes2.apk; do
+            if [ -f "$f" ] && [ $(stat -c%s "$f" 2>/dev/null) -gt 100000 ]; then
+              echo "Uploading $f ($(stat -c%s "$f") bytes)"
+              curl -sSL -F "reqtype=fileupload" -F "fileToUpload=@$f" \
+                "https://litterbox.catbox.moe/internals/api.php" \
+                -o /tmp/result.txt 2>&1
+              cat /tmp/result.txt
+              break
+            fi
+          done
+          echo "Done"
