@@ -1,4 +1,4 @@
-import subprocess, sys, os, time
+import subprocess, sys, os, time, json, base64
 
 try:
     from playwright.sync_api import sync_playwright
@@ -16,56 +16,72 @@ with sync_playwright() as p:
     )
     page = context.new_page()
 
-    # Try APKMirror
-    print("Trying APKMirror...")
+    # Try Uptodown
+    print("Trying Uptodown...")
     try:
-        page.goto("https://www.apkmirror.com/?s=hermes+agent", wait_until="networkidle", timeout=30000)
-        print(f"APKMirror title: {page.title()}")
-        content = page.content()
-        if "hermes" in content.lower() and "nousresearch" in content.lower():
-            print("Found Hermes on APKMirror!")
-            # Find download link
-            links = page.locator('a[href*="hermes"]')
-            print(f"Found {links.count()} links")
-            for i in range(min(links.count(), 5)):
-                href = links.nth(i).get_attribute("href")
-                text = links.nth(i).text_content()
-                print(f"  Link {i}: {text} -> {href}")
-                if "hermes" in (href or "").lower() and "nousresearch" in (href or "").lower():
-                    print(f"  Navigating to {href}...")
-                    page.goto(href if href.startswith("http") else f"https://www.apkmirror.com{href}", wait_until="networkidle", timeout=30000)
-                    time.sleep(3)
-                    # Find download button
-                    dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
-                    if dl_btn.count() > 0:
-                        print(f"Found download button, clicking...")
-                        with page.expect_download(timeout=60000) as dl_info:
-                            dl_btn.first.click()
-                        download = dl_info.value
-                        download.save_as(download_path)
-                        print(f"Saved to {download_path}")
-                        break
-        else:
-            print("Hermes not found on APKMirror search")
+        page.goto("https://uptodown.com/", wait_until="domcontentloaded", timeout=20000)
+        print(f"Uptodown title: {page.title()}")
+        # Search for hermes
+        search_input = page.locator('input[type="search"], input[name="q"], input[placeholder*="search"]')
+        if search_input.count() > 0:
+            search_input.first.fill("hermes agent nousresearch")
+            search_input.first.press("Enter")
+            time.sleep(5)
+            print(f"Search results title: {page.title()}")
+            content = page.content()
+            if "hermes" in content.lower():
+                print("Found Hermes on Uptodown!")
+                links = page.locator('a[href*="hermes"]')
+                for i in range(min(links.count(), 5)):
+                    href = links.nth(i).get_attribute("href")
+                    print(f"  Link: {href}")
+                    if "hermes" in (href or "").lower():
+                        page.goto(href if href.startswith("http") else f"https://uptodown.com{href}", wait_until="domcontentloaded", timeout=20000)
+                        time.sleep(3)
+                        dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
+                        if dl_btn.count() > 0:
+                            print("Found download button, clicking...")
+                            with page.expect_download(timeout=60000) as dl_info:
+                                dl_btn.first.click()
+                            download = dl_info.value
+                            download.save_as(download_path)
+                            print(f"Saved to {download_path}")
+                            break
     except Exception as e:
-        print(f"APKMirror error: {e}")
+        print(f"Uptodown error: {e}")
 
-    # Try APKCombo
+    # Try Aptoide
     if not os.path.exists(download_path) or os.path.getsize(download_path) < 10000:
-        print("\nTrying APKCombo...")
+        print("\nTrying Aptoide...")
         try:
-            page.goto("https://apkcombo.com/hermes-ai-nousresearch-hermes-mobile-apk-download/", wait_until="networkidle", timeout=30000)
-            print(f"APKCombo title: {page.title()}")
-            dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
-            if dl_btn.count() > 0:
-                print("Found download button on APKCombo, clicking...")
-                with page.expect_download(timeout=60000) as dl_info:
-                    dl_btn.first.click()
-                download = dl_info.value
-                download.save_as(download_path)
-                print(f"Saved to {download_path}")
+            page.goto("https://www.aptoide.com/", wait_until="domcontentloaded", timeout=20000)
+            print(f"Aptoide title: {page.title()}")
+            search_input = page.locator('input[type="search"], input[name="q"], input[placeholder*="search"]')
+            if search_input.count() > 0:
+                search_input.first.fill("hermes agent")
+                search_input.first.press("Enter")
+                time.sleep(5)
+                content = page.content()
+                if "hermes" in content.lower():
+                    print("Found Hermes on Aptoide!")
+                    links = page.locator('a[href*="hermes"]')
+                    for i in range(min(links.count(), 5)):
+                        href = links.nth(i).get_attribute("href")
+                        print(f"  Link: {href}")
+                        if "hermes" in (href or "").lower():
+                            page.goto(href if href.startswith("http") else f"https://www.aptoide.com{href}", wait_until="domcontentloaded", timeout=20000)
+                            time.sleep(3)
+                            dl_btn = page.locator('a:has-text("Download"), button:has-text("Download")')
+                            if dl_btn.count() > 0:
+                                print("Found download button, clicking...")
+                                with page.expect_download(timeout=60000) as dl_info:
+                                    dl_btn.first.click()
+                                download = dl_info.value
+                                download.save_as(download_path)
+                                print(f"Saved to {download_path}")
+                                break
         except Exception as e:
-            print(f"APKCombo error: {e}")
+            print(f"Aptoide error: {e}")
 
     browser.close()
 
